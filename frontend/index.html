@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Cortex OTA</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='28' fill='none' stroke='%231A4F8C' stroke-width='5'/></svg>" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --navy:#1a4f8c; --navy-press:#143f70; --sky:#6aaee0; --sky-soft:#d6e8f8;
+    --bg:#f6f8fb; --surface:#ffffff; --hairline:#e8edf3; --hairline-strong:#dae1ea;
+    --ink:#13243b; --ink-2:#5a6679; --ink-3:#97a1b1;
+    --online:#1faa6c; --offline:#b6bfcc; --warn:#e08a00; --danger:#e5484d;
+    --radius:16px; --radius-sm:11px;
+    --shadow-card:0 1px 2px rgba(19,36,59,.04),0 1px 0 rgba(19,36,59,.02);
+    --shadow-sheet:0 32px 80px -24px rgba(15,33,66,.34),0 8px 24px -12px rgba(15,33,66,.18);
+    --shadow-pop:0 16px 40px -12px rgba(15,33,66,.26),0 2px 8px rgba(15,33,66,.08);
+    --display:"Space Grotesk",-apple-system,BlinkMacSystemFont,sans-serif;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+    --ease:cubic-bezier(.22,1,.36,1);
+    color-scheme:light;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:var(--sans);background:
+      radial-gradient(1200px 480px at 50% -160px,#eaf1fb 0%,transparent 70%),var(--bg);
+    color:var(--ink);-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.45;min-height:100vh}
+  button{font-family:inherit;cursor:pointer;color:inherit}
+  ::selection{background:var(--sky-soft)}
+
+  /* ── Top bar ───────────────────────────────────────────── */
+  .topbar{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 80%,transparent);
+    backdrop-filter:saturate(180%) blur(18px);-webkit-backdrop-filter:saturate(180%) blur(18px);
+    border-bottom:1px solid var(--hairline)}
+  .topbar-inner{max-width:920px;margin:0 auto;padding:15px 24px;display:flex;align-items:center;gap:13px}
+  .brand{display:flex;align-items:center;gap:11px}
+  #brand-logo{height:30px;width:auto;display:flex;flex:0 0 auto}
+  #brand-logo svg{height:30px;width:auto;display:block}
+  .brand .wm{font-family:var(--display);font-weight:600;font-size:18px;letter-spacing:-.02em;line-height:1}
+  .brand .wm b{color:var(--navy);font-weight:700}
+  .spacer{flex:1}
+  .icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--hairline-strong);background:var(--surface);
+    color:var(--ink-2);display:grid;place-items:center;transition:background .15s var(--ease),color .15s,transform .08s}
+  .icon-btn:hover{background:#fff;color:var(--ink)}
+  .icon-btn:active{transform:scale(.94)}
+  .icon-btn svg{width:16px;height:16px}
+
+  /* ── Layout ────────────────────────────────────────────── */
+  main{max-width:920px;margin:0 auto;padding:34px 24px 90px}
+  .head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:0 0 18px;padding:0 2px}
+  .head h1{font-family:var(--display);font-size:26px;font-weight:600;letter-spacing:-.025em;margin:0}
+  .head .sub{color:var(--ink-2);font-size:13.5px;margin-top:3px}
+  .head .summary{font:550 12.5px/1 var(--mono);color:var(--ink-2);display:flex;gap:14px;align-items:center}
+  .head .summary .on{color:var(--online)}
+  .head .summary i{font-style:normal;color:var(--ink-3)}
+
+  .card{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius);box-shadow:var(--shadow-card);overflow:hidden}
+
+  /* ── Column header ─────────────────────────────────────── */
+  .colhead{display:grid;grid-template-columns:1fr 132px 168px 112px;gap:14px;align-items:center;
+    padding:11px 20px;border-bottom:1px solid var(--hairline);
+    font:600 10.5px/1 var(--sans);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)}
+  .colhead .r{text-align:right}
+
+  /* ── Device rows ───────────────────────────────────────── */
+  .row{display:grid;grid-template-columns:1fr 132px 168px 112px;gap:14px;align-items:center;
+    padding:15px 20px;border-bottom:1px solid var(--hairline);transition:background .12s}
+  .row:last-child{border-bottom:0}
+  .row:hover{background:#fafcff}
+  .dev{display:flex;align-items:center;gap:10px;min-width:0}
+  .dev .glyph{width:34px;height:34px;border-radius:10px;flex:0 0 auto;display:grid;place-items:center;
+    background:linear-gradient(160deg,#eef4fc,#dcebfa00 70%),var(--sky-soft);color:var(--navy)}
+  .dev .glyph svg{width:17px;height:17px}
+  .dev .meta{min-width:0;display:flex;flex-direction:column;gap:1px}
+  .dev .nm{font-weight:600;letter-spacing:-.01em;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;gap:6px}
+  .dev .pencil{opacity:0;border:0;background:transparent;color:var(--ink-3);padding:2px;border-radius:5px;transition:opacity .12s,color .12s,background .12s}
+  .dev .pencil svg{width:13px;height:13px;display:block}
+  .row:hover .pencil{opacity:1}
+  .dev .pencil:hover{color:var(--navy);background:var(--sky-soft)}
+  .dev .id{font:500 11.5px/1 var(--mono);color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rename-input{font:600 14.5px/1 var(--sans);color:var(--ink);background:var(--surface);border:1.5px solid var(--navy);
+    border-radius:8px;padding:6px 9px;width:100%;max-width:240px;outline:none}
+
+  .ver{font:600 13px/1 var(--mono);color:var(--ink);display:inline-flex;align-items:center;gap:7px}
+  .ver .badge{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--sky-soft);color:var(--navy)}
+  .ver .badge svg{width:11px;height:11px}
+
+  .status{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink-2);min-width:0}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--offline);flex:0 0 auto}
+  .dot.on{background:var(--online);box-shadow:0 0 0 3px color-mix(in srgb,var(--online) 20%,transparent)}
+  .status .lbl{font-weight:550;color:var(--ink)}
+  .status .lbl.off{color:var(--ink-2);font-weight:500}
+  .status .ago{color:var(--ink-3);font-size:12px;white-space:nowrap}
+
+  .row-action{display:flex;justify-content:flex-end}
+  .btn-upload{border:1px solid var(--navy);background:var(--surface);color:var(--navy);border-radius:980px;
+    padding:7px 15px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;
+    transition:background .14s var(--ease),color .14s,transform .08s,box-shadow .14s}
+  .btn-upload svg{width:14px;height:14px}
+  .btn-upload:hover{background:var(--navy);color:#fff;box-shadow:0 6px 16px -8px var(--navy)}
+  .btn-upload:active{transform:scale(.96)}
+
+  /* ── Pagination ────────────────────────────────────────── */
+  .pager{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:18px}
+  .pager button{min-width:34px;height:34px;padding:0 10px;border-radius:9px;border:1px solid var(--hairline-strong);
+    background:var(--surface);color:var(--ink-2);font:600 13px/1 var(--mono);transition:all .12s}
+  .pager button:hover:not(:disabled){border-color:var(--navy);color:var(--navy)}
+  .pager button[aria-current="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+  .pager button:disabled{opacity:.4;cursor:default}
+  .pager .nav{font-family:var(--sans);font-weight:600}
+
+  /* ── Firmware releases ─────────────────────────────────── */
+  .collapse-head{display:flex;align-items:center;gap:9px;width:100%;background:transparent;border:0;padding:0 2px;
+    margin:38px 0 14px;color:var(--ink-2)}
+  .collapse-head .chev{transition:transform .2s var(--ease);display:inline-flex}
+  .collapse-head[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+  .collapse-head h2{font-family:var(--display);font-size:15px;font-weight:600;letter-spacing:-.01em;margin:0;color:var(--ink)}
+  .collapse-head .count{font:600 11.5px/1 var(--mono);color:var(--ink-3);background:#eef2f8;padding:4px 8px;border-radius:7px}
+  .fw{display:grid;grid-template-columns:108px 1fr auto auto;gap:14px;align-items:center;padding:13px 20px;border-bottom:1px solid var(--hairline)}
+  .fw:last-child{border-bottom:0}
+  .fw:hover{background:#fafcff}
+  .fw .fwver{font:600 13px/1 var(--mono);color:var(--navy)}
+  .fw .fwver.latest::after{content:"latest";font:600 9px/1 var(--sans);color:var(--online);
+    background:color-mix(in srgb,var(--online) 13%,transparent);padding:3px 5px;border-radius:5px;margin-left:7px;letter-spacing:.03em;vertical-align:middle}
+  .fw .note{color:var(--ink-2);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fw .note.empty{color:var(--ink-3);font-style:italic}
+  .fw .fwdev{font:600 11px/1 var(--mono);color:var(--navy);background:var(--sky-soft);padding:3px 7px;border-radius:6px;margin-right:4px;font-style:normal}
+  .fw .meta{font:500 11.5px/1 var(--mono);color:var(--ink-3);white-space:nowrap;text-align:right}
+  .fw .acts{display:flex;gap:4px}
+  .mini{width:30px;height:30px;border-radius:8px;border:0;background:transparent;color:var(--ink-3);display:grid;place-items:center;transition:background .12s,color .12s}
+  .mini:hover{background:#eef2f8;color:var(--navy)}
+  .mini.danger:hover{background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger)}
+  .mini svg{width:15px;height:15px}
+
+  /* ── Empty / skeleton ──────────────────────────────────── */
+  .empty{padding:54px 24px;text-align:center;color:var(--ink-2)}
+  .empty .big{font-family:var(--display);color:var(--ink);font-weight:600;font-size:16px;margin-bottom:5px}
+  .skeleton{padding:16px 20px;border-bottom:1px solid var(--hairline)}
+  .skeleton:last-child{border-bottom:0}
+  .bar{height:11px;border-radius:6px;background:linear-gradient(90deg,#eef2f8,#f6f9fd,#eef2f8);background-size:200% 100%;animation:sheen 1.3s linear infinite}
+  @keyframes sheen{to{background-position:-200% 0}}
+
+  /* ── Sheet / modal ─────────────────────────────────────── */
+  .backdrop{position:fixed;inset:0;z-index:80;background:rgba(15,28,52,.34);backdrop-filter:blur(5px);
+    -webkit-backdrop-filter:blur(5px);opacity:0;transition:opacity .22s var(--ease);display:grid;place-items:center;padding:20px}
+  .backdrop.open{opacity:1}
+  .sheet{width:100%;max-width:456px;background:var(--surface);border:1px solid var(--hairline);border-radius:20px;
+    box-shadow:var(--shadow-sheet);padding:26px;transform:scale(.93) translateY(10px);opacity:0;
+    transition:transform .28s var(--ease),opacity .2s var(--ease)}
+  .backdrop.open .sheet{transform:scale(1) translateY(0);opacity:1}
+  .sheet h3{font-family:var(--display);margin:0 0 2px;font-size:19px;font-weight:600;letter-spacing:-.02em}
+  .sheet .sub{margin:0 0 18px;color:var(--ink-2);font-size:13px}
+  .sheet .sub b{color:var(--navy);font-weight:600}
+
+  .seg{display:flex;gap:3px;background:#eef2f8;border-radius:11px;padding:3px;margin-bottom:18px}
+  .seg button{flex:1;border:0;background:transparent;border-radius:8px;padding:8px 10px;font-size:13px;font-weight:600;color:var(--ink-2);transition:all .15s var(--ease)}
+  .seg button[aria-selected="true"]{background:var(--surface);color:var(--navy);box-shadow:0 1px 3px rgba(19,36,59,.12)}
+
+  .field{margin-bottom:14px}
+  .field label{display:block;font-weight:600;font-size:12.5px;margin-bottom:6px}
+  .field input[type=text],.field textarea{width:100%;font-family:var(--sans);font-size:14px;color:var(--ink);background:var(--bg);
+    border:1px solid var(--hairline-strong);border-radius:11px;padding:11px 13px;outline:none;transition:border-color .15s,box-shadow .15s}
+  .field input.mono{font-family:var(--mono)}
+  .field input:focus,.field textarea:focus{border-color:var(--navy);box-shadow:0 0 0 3px color-mix(in srgb,var(--navy) 14%,transparent)}
+  .field textarea{resize:vertical;min-height:62px}
+  .drop{border:1.5px dashed var(--hairline-strong);border-radius:13px;padding:24px;text-align:center;color:var(--ink-2);transition:border-color .15s,background .15s;cursor:pointer}
+  .drop:hover,.drop.drag{border-color:var(--navy);background:var(--sky-soft)}
+  .drop .pick{color:var(--navy);font-weight:600}
+  .drop.has-file{border-style:solid;border-color:var(--navy);color:var(--ink)}
+  .drop .fname{font-family:var(--mono);font-size:12.5px;margin-top:5px;color:var(--ink)}
+
+  .blist{max-height:286px;overflow:auto;border:1px solid var(--hairline);border-radius:12px}
+  .blist .b{display:flex;align-items:center;gap:10px;padding:11px 13px;border-bottom:1px solid var(--hairline)}
+  .blist .b:last-child{border-bottom:0}
+  .blist .bv{font:600 13px/1 var(--mono);color:var(--navy);flex:0 0 auto}
+  .blist .bn{flex:1;min-width:0;font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .blist .bd{font:600 12px/1 var(--sans);color:var(--navy);background:var(--sky-soft);border:0;border-radius:8px;padding:7px 12px}
+  .blist .bd:hover{background:var(--navy);color:#fff}
+
+  .err{color:var(--danger);font-size:12.5px;margin-top:8px;min-height:1px}
+  .sheet-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:22px}
+  .btn{border:1px solid transparent;border-radius:980px;padding:10px 18px;font-size:13.5px;font-weight:600;
+    display:inline-flex;align-items:center;gap:7px;transition:background .15s,transform .08s}
+  .btn:active{transform:scale(.97)}
+  .btn-primary{background:var(--navy);color:#fff}.btn-primary:hover{background:var(--navy-press)}
+  .btn-primary:disabled{opacity:.6;cursor:default}
+  .btn-ghost{background:transparent;border-color:var(--hairline-strong);color:var(--ink)}
+  .btn-ghost:hover{background:#f3f6fa}
+
+  /* ── Toast ─────────────────────────────────────────────── */
+  #toasts{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:100;display:flex;flex-direction:column;gap:8px;align-items:center}
+  .toast{background:var(--ink);color:#fff;font-size:13px;font-weight:550;padding:11px 17px;border-radius:980px;
+    box-shadow:var(--shadow-pop);opacity:0;transform:translateY(8px);transition:opacity .2s var(--ease),transform .2s var(--ease);display:flex;align-items:center;gap:8px}
+  .toast.show{opacity:1;transform:translateY(0)}
+  .toast.bad{background:var(--danger)}
+  .toast svg{width:15px;height:15px}
+
+  @media (max-width:660px){
+    .colhead,.row{grid-template-columns:1fr auto 96px}
+    .colhead .c-status,.row .status{display:none}
+    .fw{grid-template-columns:1fr auto auto}.fw .note{display:none}
+    main{padding:24px 14px 90px}.topbar-inner{padding:13px 16px}
+    .head h1{font-size:22px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+  :focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <!-- ════ LOGO (also used for the browser-tab icon) ════ -->
+        <span id="brand-logo">
+          <svg width="224" height="233" viewBox="0 0 224 233" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M112.176 152C130.125 152 144.676 137.897 144.676 120.5C144.676 103.103 130.125 89 112.176 89C94.2269 89 79.6762 103.103 79.6762 120.5C79.6762 137.897 94.2269 152 112.176 152Z" fill="#D6E8F8"/>
+            <path d="M16.3349 187.492C22.7738 187.492 27.9936 182.457 27.9936 176.246C27.9936 170.035 22.7738 165 16.3349 165C9.89597 165 4.67618 170.035 4.67618 176.246C4.67618 182.457 9.89597 187.492 16.3349 187.492Z" fill="#1A4F8C"/>
+            <path d="M111.2 141.524C123.087 141.524 132.724 132.228 132.724 120.762C132.724 109.295 123.087 100 111.2 100C99.3127 100 89.6762 109.295 89.6762 120.762C89.6762 132.228 99.3127 141.524 111.2 141.524Z" fill="#6AAEE0"/>
+            <path d="M111.232 133.222C118.166 133.222 123.787 127.8 123.787 121.111C123.787 114.422 118.166 109 111.232 109C104.297 109 98.6762 114.422 98.6762 121.111C98.6762 127.8 104.297 133.222 111.232 133.222Z" fill="#1A4F8C"/>
+            <path d="M111.232 125.956C114.005 125.956 116.254 123.787 116.254 121.111C116.254 118.436 114.005 116.267 111.232 116.267C108.458 116.267 106.21 118.436 106.21 121.111C106.21 123.787 108.458 125.956 111.232 125.956Z" fill="white"/>
+            <path d="M111.986 56L168.296 153.53H55.6762L111.986 56Z" stroke="#1A4F8C" stroke-width="2.13333" stroke-linejoin="round"/>
+            <path d="M111.941 11L207.206 176H16.6762L111.941 11Z" stroke="#1A4F8C" stroke-width="2.74286" stroke-linejoin="round"/>
+            <path d="M111.676 55.9841V11" stroke="#1A4F8C" stroke-width="1.98095" stroke-linecap="round"/>
+            <path d="M55.6336 154L16.6762 176.492" stroke="#1A4F8C" stroke-width="1.98095" stroke-linecap="round"/>
+            <path d="M168.676 154L207.634 176.492" stroke="#1A4F8C" stroke-width="1.98095" stroke-linecap="round"/>
+            <path d="M207.335 187.492C213.774 187.492 218.994 182.457 218.994 176.246C218.994 170.035 213.774 165 207.335 165C200.896 165 195.676 170.035 195.676 176.246C195.676 182.457 200.896 187.492 207.335 187.492Z" fill="#1A4F8C"/>
+            <path d="M112.335 22.4921C118.774 22.4921 123.994 17.457 123.994 11.246C123.994 5.03502 118.774 0 112.335 0C105.896 0 100.676 5.03502 100.676 11.246C100.676 17.457 105.896 22.4921 112.335 22.4921Z" fill="#1A4F8C"/>
+            <path d="M111.676 231C172.427 231 221.676 181.751 221.676 121C221.676 60.2487 172.427 11 111.676 11C50.9249 11 1.67618 60.2487 1.67618 121C1.67618 181.751 50.9249 231 111.676 231Z" stroke="#1A4F8C" stroke-width="3.35238"/>
+          </svg>
+        </span>
+        <span class="wm">Cortex<b>OTA</b></span>
+      </div>
+      <div class="spacer"></div>
+      <button class="icon-btn" id="refreshBtn" title="Refresh" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+      <button class="icon-btn" id="signoutBtn" title="Sign out" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="app"></main>
+  <div id="toasts"></div>
+
+<script>
+"use strict";
+
+/* ════ CONFIG: your Cloud Run API base (no trailing slash) ════ */
+const API_BASE = "https://esp-ota-server-157892956590.asia-south1.run.app";
+const PAGE_SIZE = 10;
+
+/* ── helpers ─────────────────────────────────────────────── */
+const $ = (s,r=document)=>r.querySelector(s);
+const el=(t,p={},k=[])=>{const n=document.createElement(t);for(const a in p){if(a==="class")n.className=p[a];else if(a==="html")n.innerHTML=p[a];else if(a.startsWith("on"))n.addEventListener(a.slice(2),p[a]);else if(p[a]!=null)n.setAttribute(a,p[a]);}(Array.isArray(k)?k:[k]).forEach(c=>c!=null&&n.append(c.nodeType?c:document.createTextNode(c)));return n;};
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const cmpVer=(a,b)=>{const x=String(a).split(".").map(Number),y=String(b).split(".").map(Number);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d;}return 0;};
+const fmtSize=b=>b>=1048576?(b/1048576).toFixed(2)+" MB":b>=1024?(b/1024).toFixed(0)+" KB":b+" B";
+const fmtDate=s=>{const d=new Date(s*1000);return d.toLocaleDateString(undefined,{month:"short",day:"numeric"})+", "+d.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});};
+
+let SECRET=""; try{SECRET=localStorage.getItem("cortex_secret")||"";}catch(e){}
+const state={devices:[],firmwares:[],loading:true,page:0};
+
+/* favicon = brand logo */
+(function(){const s=$("#brand-logo svg");if(s){const l=$("link[rel=icon]")||el("link",{rel:"icon"});l.setAttribute("href","data:image/svg+xml,"+encodeURIComponent(s.outerHTML));document.head.append(l);}})();
+
+/* ── API ─────────────────────────────────────────────────── */
+async function api(path,opts={}){
+  const headers=Object.assign({"x-secret":SECRET},opts.headers||{});
+  const res=await fetch(API_BASE+path,Object.assign({},opts,{headers}));
+  if(res.status===401){SECRET="";try{localStorage.removeItem("cortex_secret")}catch(e){}openGate("That admin secret didn't work. Try again.");throw new Error("unauthorized");}
+  if(!res.ok){let m="Request failed";try{m=(await res.json()).error||m}catch(e){}throw new Error(m);}
+  return res.status===204?null:res.json();
+}
+async function loadAll(){
+  state.loading=true;render();
+  try{
+    const [d,f]=await Promise.all([api("/api/devices"),api("/api/firmwares")]);
+    state.devices=d;state.firmwares=f;state.loading=false;
+    const maxPage=Math.max(0,Math.ceil(d.length/PAGE_SIZE)-1);
+    if(state.page>maxPage)state.page=maxPage;
+    render();
+  }catch(e){if(e.message!=="unauthorized"){state.loading=false;render();toast(e.message,true);}}
+}
+
+/* ── toast ───────────────────────────────────────────────── */
+function toast(msg,bad=false){
+  const ok='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+  const no='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  const t=el("div",{class:"toast"+(bad?" bad":""),html:(bad?no:ok)+"<span>"+esc(msg)+"</span>"});
+  $("#toasts").append(t);requestAnimationFrame(()=>t.classList.add("show"));
+  setTimeout(()=>{t.classList.remove("show");setTimeout(()=>t.remove(),250);},2600);
+}
+
+/* ── icons ───────────────────────────────────────────────── */
+const IC={
+  chip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>',
+  up:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>',
+  upload:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 18v1a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1"/></svg>',
+  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></svg>',
+  download:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>',
+  chev:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+};
+
+/* ── render ──────────────────────────────────────────────── */
+let historyOpen=false;
+function fwForDevice(id){return state.firmwares.filter(f=>f.device_id===id).sort((a,b)=>(b.created_at||0)-(a.created_at||0));}
+function nameOf(id){const d=state.devices.find(x=>x.id===id);return d&&d.name?d.name:id;}
+function render(){
+  const app=$("#app");app.innerHTML="";
+  $("#refreshBtn").hidden=!SECRET;$("#signoutBtn").hidden=!SECRET;
+  if(!SECRET)return;
+
+  const latest=state.firmwares[0];
+  const online=state.devices.filter(d=>d.online).length;
+
+  app.append(el("div",{class:"head"},[
+    el("div",{},[ el("h1",{},"Devices"), el("div",{class:"sub"},"Push firmware to any unit, one at a time.") ]),
+    el("div",{class:"summary"},[
+      el("span",{class:"on"},online+" online"),
+      el("i",{},"/"),
+      el("span",{}, state.devices.length+" total"),
+    ]),
+  ]));
+
+  const card=el("div",{class:"card"});
+  card.append(el("div",{class:"colhead"},[
+    el("span",{},"Device"), el("span",{},"Firmware"),
+    el("span",{class:"c-status"},"Status"), el("span",{class:"r"},""),
+  ]));
+  if(state.loading){
+    for(let i=0;i<5;i++)card.append(el("div",{class:"skeleton"},[el("div",{class:"bar",style:"width:"+(38+i*11)+"%"})]));
+  }else if(!state.devices.length){
+    card.append(el("div",{class:"empty"},[ el("div",{class:"big"},"No devices yet"), "Units show up here automatically after their first check-in." ]));
+  }else{
+    const start=state.page*PAGE_SIZE;
+    state.devices.slice(start,start+PAGE_SIZE).forEach(d=>card.append(deviceRow(d)));
+  }
+  app.append(card);
+
+  /* pagination */
+  const pages=Math.ceil(state.devices.length/PAGE_SIZE);
+  if(pages>1){
+    const pager=el("div",{class:"pager"});
+    pager.append(el("button",{class:"nav",disabled:state.page===0?"":null,onclick:()=>{state.page--;render();}},"‹ Prev"));
+    for(let i=0;i<pages;i++)pager.append(el("button",{"aria-current":String(i===state.page),onclick:()=>{state.page=i;render();}},String(i+1)));
+    pager.append(el("button",{class:"nav",disabled:state.page>=pages-1?"":null,onclick:()=>{state.page++;render();}},"Next ›"));
+    app.append(pager);
+  }
+
+  /* firmware releases */
+  const head=el("button",{class:"collapse-head","aria-expanded":String(historyOpen),onclick:()=>{historyOpen=!historyOpen;render();}},[
+    el("span",{class:"chev",html:IC.chev}), el("h2",{},"Firmware releases"),
+    el("span",{class:"count"},String(state.firmwares.length)),
+  ]);
+  app.append(head);
+  if(historyOpen){
+    const fc=el("div",{class:"card"});
+    if(!state.firmwares.length){
+      fc.append(el("div",{class:"empty"},[ el("div",{class:"big"},"No firmware yet"), "Open a device and upload its first build." ]));
+    }else{
+      state.firmwares.forEach((f,i)=>fc.append(fwRow(f,i===0)));
+    }
+    app.append(fc);
+  }
+}
+
+function deviceRow(d){
+  const cur=d.current_version||"0.0.0";
+  const latest=fwForDevice(d.id)[0];
+  const hasUpdate=latest&&cmpVer(latest.version,cur)>0;
+  const nameWrap=el("span",{class:"nm"});
+  nameWrap.append(d.name||d.id);
+  const pencil=el("button",{class:"pencil",title:"Rename","aria-label":"Rename device",html:IC.edit});
+  nameWrap.append(pencil);
+  const metaCell=el("div",{class:"meta"},[ nameWrap, d.name?el("span",{class:"id"},d.id):null ]);
+  pencil.addEventListener("click",e=>{e.stopPropagation();renameInline(d,metaCell);});
+
+  return el("div",{class:"row"},[
+    el("div",{class:"dev"},[ el("span",{class:"glyph",html:IC.chip}), metaCell ]),
+    el("span",{class:"ver"},[ cur, hasUpdate?el("span",{class:"badge",title:"Update available: v"+latest.version,html:IC.up}):null ]),
+    d.online
+      ? el("div",{class:"status"},[ el("span",{class:"dot on"}), el("span",{class:"lbl"},"Online") ])
+      : el("div",{class:"status"},[ el("span",{class:"dot"}), el("span",{class:"lbl off"},"Offline"), el("span",{class:"ago"}, d.last_seen_ago&&d.last_seen_ago!=="Never"?"· "+d.last_seen_ago:"· never seen") ]),
+    el("div",{class:"row-action"},[ el("button",{class:"btn-upload",onclick:()=>openDeviceSheet(d),html:IC.upload+"<span>Upload</span>"}) ]),
+  ]);
+}
+
+function renameInline(d,metaCell){
+  const input=el("input",{class:"rename-input",type:"text",value:d.name||d.id});
+  const orig=metaCell.innerHTML;metaCell.innerHTML="";metaCell.append(input);input.focus();input.select();
+  let done=false;
+  const finish=async save=>{
+    if(done)return;done=true;
+    if(!save){metaCell.innerHTML=orig;wireBack();return;}
+    const v=input.value.trim();
+    try{ await api("/api/device/"+encodeURIComponent(d.id),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:v})});
+      d.name=v||null;toast("Renamed");render();
+    }catch(e){toast(e.message,true);metaCell.innerHTML=orig;wireBack();}
+  };
+  input.addEventListener("keydown",e=>{if(e.key==="Enter")finish(true);if(e.key==="Escape")finish(false);});
+  input.addEventListener("blur",()=>finish(true));
+  function wireBack(){const p=metaCell.querySelector(".pencil");if(p)p.addEventListener("click",ev=>{ev.stopPropagation();renameInline(d,metaCell);});}
+}
+
+function fwRow(f,isLatest){
+  const dev = f.device_id ? nameOf(f.device_id) : "unassigned";
+  return el("div",{class:"fw"},[
+    el("span",{class:"fwver"+(isLatest?" latest":"")},"v"+f.version),
+    el("span",{class:"note"+(f.notes?"":" empty")},[ el("span",{class:"fwdev"},dev), "  ",(f.notes||"No note") ]),
+    el("span",{class:"meta"},fmtSize(f.size||0)+"  ·  "+fmtDate(f.created_at)),
+    el("div",{class:"acts"},[
+      el("button",{class:"mini",title:"Download",html:IC.download,onclick:()=>downloadFw(f)}),
+      el("button",{class:"mini danger",title:"Delete",html:IC.trash,onclick:()=>confirmDelete(f)}),
+    ]),
+  ]);
+}
+function downloadFw(f){const a=el("a",{href:API_BASE+"/api/firmware/"+f.id,target:"_blank",rel:"noopener"});document.body.append(a);a.click();a.remove();toast("Downloading v"+f.version);}
+
+async function deploy(version,deviceId,label){
+  try{ await api("/api/deploy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({version,device_id:deviceId})});
+    toast("v"+version+" queued for "+label);loadAll();
+  }catch(e){toast(e.message,true);}
+}
+
+/* ── sheets ──────────────────────────────────────────────── */
+let backdrop=null;
+function closeSheet(){if(backdrop){const b=backdrop;backdrop=null;b.classList.remove("open");setTimeout(()=>b.remove(),280);}}
+function openSheet(node,dismissible=true){
+  closeSheet();
+  backdrop=el("div",{class:"backdrop",onclick:e=>{if(dismissible&&e.target===backdrop)closeSheet();}},[node]);
+  document.body.append(backdrop);requestAnimationFrame(()=>backdrop.classList.add("open"));
+  return backdrop;
+}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();});
+
+function openDeviceSheet(d){
+  const label=d.name||d.id;
+  const body=el("div");
+  const segNew=el("button",{"aria-selected":"true"},"Upload new");
+  const segOld=el("button",{"aria-selected":"false"},"Existing builds");
+  const seg=el("div",{class:"seg"},[segNew,segOld]);
+  segNew.addEventListener("click",()=>{segNew.setAttribute("aria-selected","true");segOld.setAttribute("aria-selected","false");renderPanel("new");});
+  segOld.addEventListener("click",()=>{segOld.setAttribute("aria-selected","true");segNew.setAttribute("aria-selected","false");renderPanel("old");});
+
+  function renderPanel(mode){
+    body.innerHTML="";
+    if(mode==="new")body.append(panelNew());
+    else body.append(panelOld());
+  }
+  function panelNew(){
+    let file=null;
+    const wrap=el("div");
+    const drop=el("label",{class:"drop"});
+    const fileInput=el("input",{type:"file",accept:".bin",style:"display:none"});
+    const errLine=el("div",{class:"err"});
+    const setFile=f=>{if(!f)return;if(!f.name.toLowerCase().endsWith(".bin")){errLine.textContent="That's not a .bin file.";return;}file=f;errLine.textContent="";drop.classList.add("has-file");drop.innerHTML="";drop.append(el("div",{},"Selected"),el("div",{class:"fname"},f.name+"  ·  "+fmtSize(f.size)),fileInput);};
+    drop.append(el("div",{},["Drag a .bin here, or ",el("span",{class:"pick"},"browse")]),fileInput);
+    fileInput.addEventListener("change",e=>setFile(e.target.files[0]));
+    drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("drag");});
+    drop.addEventListener("dragleave",()=>drop.classList.remove("drag"));
+    drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("drag");setFile(e.dataTransfer.files[0]);});
+    const verInput=el("input",{type:"text",class:"mono",placeholder:"e.g. "+suggestVersion(d.id),inputmode:"decimal"});
+    const noteInput=el("textarea",{placeholder:"What changed in this build? (optional)"});
+    const go=el("button",{class:"btn btn-primary"},"Upload & deploy");
+    go.addEventListener("click",async()=>{
+      errLine.textContent="";
+      if(!file){errLine.textContent="Choose a .bin file first.";return;}
+      if(!/^\d+\.\d+\.\d+$/.test(verInput.value.trim())){errLine.textContent="Version must look like 1.0.0";return;}
+      const ver=verInput.value.trim();
+      const fd=new FormData();fd.append("file",file);fd.append("version",ver);fd.append("notes",noteInput.value.trim());fd.append("device_id",d.id);
+      go.disabled=true;go.textContent="Uploading…";
+      try{
+        const r=await fetch(API_BASE+"/api/upload",{method:"POST",headers:{"x-secret":SECRET},body:fd});
+        if(r.status===409){errLine.textContent="v"+ver+" already exists. Use a new version, or deploy it from Existing builds.";go.disabled=false;go.textContent="Upload & deploy";return;}
+        if(!r.ok){let m="Upload failed";try{m=(await r.json()).error||m}catch(e){}throw new Error(m);}
+        await api("/api/deploy",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({version:ver,device_id:d.id})});
+        closeSheet();toast("v"+ver+" queued for "+label);historyOpen=true;loadAll();
+      }catch(e){errLine.textContent=e.message;go.disabled=false;go.textContent="Upload & deploy";}
+    });
+    wrap.append(
+      el("div",{class:"field"},[el("label",{},"Binary"),drop]),
+      el("div",{class:"field"},[el("label",{},"Version"),verInput]),
+      el("div",{class:"field"},[el("label",{},"Release note"),noteInput]),
+      errLine,
+      el("div",{class:"sheet-actions"},[el("button",{class:"btn btn-ghost",onclick:closeSheet},"Cancel"),go]),
+    );
+    setTimeout(()=>verInput.focus(),60);
+    return wrap;
+  }
+  function panelOld(){
+    const wrap=el("div");
+    const mine=fwForDevice(d.id);
+    if(!mine.length){
+      wrap.append(el("div",{class:"empty",style:"padding:32px 8px"},[el("div",{class:"big"},"No builds for this device"),"Upload one from the other tab — it'll show up here."]));
+      wrap.append(el("div",{class:"sheet-actions"},[el("button",{class:"btn btn-ghost",onclick:closeSheet},"Close")]));
+      return wrap;
+    }
+    const list=el("div",{class:"blist"});
+    mine.forEach(f=>{
+      list.append(el("div",{class:"b"},[
+        el("span",{class:"bv"},"v"+f.version),
+        el("span",{class:"bn"},(f.notes||"No note")+"  ·  "+fmtSize(f.size||0)),
+        el("button",{class:"mini",title:"Download",html:IC.download,onclick:()=>downloadFw(f)}),
+        el("button",{class:"bd",onclick:()=>{closeSheet();deploy(f.version,d.id,label);}},"Deploy"),
+      ]));
+    });
+    wrap.append(list,el("div",{class:"sheet-actions"},[el("button",{class:"btn btn-ghost",onclick:closeSheet},"Close")]));
+    return wrap;
+  }
+
+  renderPanel("new");
+  const sheet=el("div",{class:"sheet",onclick:e=>e.stopPropagation()},[
+    el("h3",{},"Push to "+label),
+    el("p",{class:"sub"},["Targeting ",el("b",{},d.id),". Releases are stored permanently — nothing is overwritten."]),
+    seg, body,
+  ]);
+  openSheet(sheet);
+}
+function suggestVersion(deviceId){const list=deviceId?fwForDevice(deviceId):state.firmwares;const v=list[0]?.version;if(!v)return"1.0.0";const p=v.split(".").map(Number);p[2]=(p[2]||0)+1;return p.join(".");}
+
+function confirmDelete(f){
+  const yes=el("button",{class:"btn btn-primary",style:"background:var(--danger)"},"Delete v"+f.version);
+  yes.addEventListener("click",async()=>{try{await api("/api/firmware/"+f.id,{method:"DELETE"});closeSheet();toast("Deleted v"+f.version);loadAll();}catch(e){toast(e.message,true);}});
+  openSheet(el("div",{class:"sheet",onclick:e=>e.stopPropagation()},[
+    el("h3",{},"Delete this release?"),
+    el("p",{class:"sub"},"v"+f.version+" and its .bin will be removed for good. Devices already running it keep running it."),
+    el("div",{class:"sheet-actions"},[el("button",{class:"btn btn-ghost",onclick:closeSheet},"Keep"),yes]),
+  ]));
+}
+
+/* ── gate ────────────────────────────────────────────────── */
+function openGate(message){
+  const input=el("input",{type:"password",placeholder:"Admin secret",autocomplete:"off"});
+  const errLine=el("div",{class:"err"},message||"");
+  const go=el("button",{class:"btn btn-primary"},"Continue");
+  const submit=async()=>{
+    const v=input.value.trim();if(!v){errLine.textContent="Enter your admin secret.";return;}
+    SECRET=v;go.disabled=true;go.textContent="Checking…";
+    try{await api("/api/firmwares");try{localStorage.setItem("cortex_secret",v)}catch(e){}closeSheet();loadAll();}
+    catch(e){if(e.message!=="unauthorized"){errLine.textContent=e.message;SECRET="";}go.disabled=false;go.textContent="Continue";}
+  };
+  go.addEventListener("click",submit);
+  input.addEventListener("keydown",e=>{if(e.key==="Enter")submit();});
+  const sheet=el("div",{class:"sheet",onclick:e=>e.stopPropagation()},[
+    el("h3",{},"Sign in to Cortex OTA"),
+    el("p",{class:"sub"},"Enter your admin secret to manage devices and firmware."),
+    el("div",{class:"field"},[el("label",{},"Admin secret"),input]),
+    errLine,
+    el("div",{class:"sheet-actions"},[go]),
+  ]);
+  openSheet(sheet,false);
+  setTimeout(()=>input.focus(),120);
+}
+
+/* ── boot ────────────────────────────────────────────────── */
+$("#refreshBtn").addEventListener("click",loadAll);
+$("#signoutBtn").addEventListener("click",()=>{SECRET="";try{localStorage.removeItem("cortex_secret")}catch(e){}state.devices=[];state.firmwares=[];render();openGate();});
+if(SECRET)loadAll();else{render();openGate();}
+</script>
+</body>
+</html>

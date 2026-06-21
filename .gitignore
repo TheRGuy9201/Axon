@@ -1,0 +1,52 @@
+# ──────────────────────────────────────────────────────────────
+#  Secrets & local environment — NEVER commit these
+# ──────────────────────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.key
+*-key.json
+*-credentials.json
+service-account*.json
+gha-creds-*.json
+
+# ──────────────────────────────────────────────────────────────
+#  Node.js (server/ and frontend/)
+# ──────────────────────────────────────────────────────────────
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+*.log
+build.log
+
+# ──────────────────────────────────────────────────────────────
+#  Frontend build output (Vite / Firebase Hosting)
+# ──────────────────────────────────────────────────────────────
+dist/
+web/
+.firebase/
+.firebaserc.local
+
+# ──────────────────────────────────────────────────────────────
+#  Arduino / ESP32 firmware build artifacts (esp32/)
+#  Compiled output — regenerated on every build.
+# ──────────────────────────────────────────────────────────────
+build/
+*.bin
+*.elf
+*.map
+*.hex
+# Arduino IDE local cache / per-sketch metadata
+.cache/
+*.ino.cpp
+
+# ──────────────────────────────────────────────────────────────
+#  OS / editor noise
+# ──────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~
